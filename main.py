@@ -227,14 +227,16 @@ def solve_batch(data):
 
 
 def main():
-    inputs = sorted(glob("/input/*.in"))
+    input_dir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
+    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    inputs = sorted(glob(os.path.join(input_dir, "*.in")))
     if inputs:
-        os.makedirs("/output", exist_ok=True)
+        os.makedirs(output_dir, exist_ok=True)
         for path in inputs:
             with open(path, "r") as fh:
                 result = solve_batch(fh.read())
             name = os.path.basename(path)[:-3] + ".out"
-            with open(os.path.join("/output", name), "w") as fh:
+            with open(os.path.join(output_dir, name), "w") as fh:
                 fh.write(result)
     else:
         sys.stdout.write(solve_batch(sys.stdin.read()))
