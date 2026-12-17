@@ -16,12 +16,14 @@ import sys
 from glob import glob
 
 
-def solve_one(n, grid, ineq):
-    """Return the solved grid as a flat list of n*n ints, or None."""
-    size = n * n
-    full = (1 << n) - 1
+_STRUCTURES = {}
 
-    # peers[i]: cells sharing a row or column with i.
+
+def _structures(n):
+    """Peers and units for an n x n board, built once per board size."""
+    cached = _STRUCTURES.get(n)
+    if cached is not None:
+        return cached
     peers = []
     for r in range(n):
         for c in range(n):
@@ -33,6 +35,16 @@ def solve_one(n, grid, ineq):
         units.append(tuple(r * n + c for c in range(n)))
     for c in range(n):
         units.append(tuple(r * n + c for r in range(n)))
+    cached = (tuple(peers), tuple(units))
+    _STRUCTURES[n] = cached
+    return cached
+
+
+def solve_one(n, grid, ineq):
+    """Return the solved grid as a flat list of n*n ints, or None."""
+    size = n * n
+    full = (1 << n) - 1
+    peers, units = _structures(n)
 
     # less[i]: cells that must be greater than i; greater[i]: cells that
     # must be smaller than i.
@@ -74,13 +86,13 @@ def solve_one(n, grid, ineq):
 
         Returns False on a contradiction.
         """
-        in_stack = [False] * size
+        in_stack = bytearray(size)
         for i in stack:
-            in_stack[i] = True
+            in_stack[i] = 1
         while True:
             while stack:
                 i = stack.pop()
-                in_stack[i] = False
+                in_stack[i] = 0
                 d = dom[i]
                 if d == 0:
                     return False
@@ -96,7 +108,7 @@ def solve_one(n, grid, ineq):
                             dom[p] = pd
                             if not in_stack[p]:
                                 stack.append(p)
-                                in_stack[p] = True
+                                in_stack[p] = 1
                 # Inequality bounds: i < b  =>  b > min(i), i < max(b).
                 low_bit = d & -d
                 # Values <= min(i) are forbidden for cells greater than i.
@@ -110,7 +122,7 @@ def solve_one(n, grid, ineq):
                         dom[b] = nb
                         if not in_stack[b]:
                             stack.append(b)
-                            in_stack[b] = True
+                            in_stack[b] = 1
                 high_bit = 1 << (d.bit_length() - 1)
                 # Values >= max(i) are forbidden for cells smaller than i.
                 keep_a = high_bit - 1
@@ -123,7 +135,7 @@ def solve_one(n, grid, ineq):
                         dom[a] = na
                         if not in_stack[a]:
                             stack.append(a)
-                            in_stack[a] = True
+                            in_stack[a] = 1
             # Hidden singles: a value that fits in only one cell of a unit
             # must go there; a value that fits nowhere is a contradiction.
             progressed = False
@@ -145,7 +157,7 @@ def solve_one(n, grid, ineq):
                             if dom[i] != bit:
                                 dom[i] = bit
                                 stack.append(i)
-                                in_stack[i] = True
+                                in_stack[i] = 1
                                 progressed = True
                             break
             if not progressed:
